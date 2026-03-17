@@ -1,0 +1,115 @@
+{
+    "dataRoles": [
+        {
+            "name": "category",
+            "kind": "Grouping",
+            "displayName": "Hierarquia (WBS)",
+            "description": "Arraste os campos de hierarquia nesta ordem: CWA, Disciplina, Subdisciplina, Atividade"
+        },
+        {
+            "name": "uniqueId",
+            "kind": "Grouping",
+            "displayName": "ID Único",
+            "description": "Chave primária para mapeamento de dependências"
+        },
+        {
+            "name": "plannedStart",
+            "kind": "Measure",
+            "displayName": "Início Planejado (Baseline)"
+        },
+        {
+            "name": "plannedEnd",
+            "kind": "Measure",
+            "displayName": "Fim Planejado (Baseline)"
+        },
+        {
+            "name": "actualStart",
+            "kind": "Measure",
+            "displayName": "Início Real / Atual"
+        },
+        {
+            "name": "actualEnd",
+            "kind": "Measure",
+            "displayName": "Fim Real / Atual"
+        },
+        {
+            "name": "completion",
+            "kind": "Measure",
+            "displayName": "% Conclusão"
+        },
+        {
+            "name": "status",
+            "kind": "Grouping",
+            "displayName": "Status",
+            "description": "Texto de status para colorir badge e barra (ex: OK, Atraso, Crítico)"
+        },
+        {
+            "name": "predecessors",
+            "kind": "Grouping",
+            "displayName": "Predecessoras",
+            "description": "IDs das tarefas predecessoras separados por vírgula"
+        }
+    ],
+    "dataViewMappings": [
+        {
+            "table": {
+                "rows": {
+                    "select": [
+                        { "for": { "in": "category" } },
+                        { "bind": { "to": "uniqueId" } },
+                        { "bind": { "to": "plannedStart" } },
+                        { "bind": { "to": "plannedEnd" } },
+                        { "bind": { "to": "actualStart" } },
+                        { "bind": { "to": "actualEnd" } },
+                        { "bind": { "to": "completion" } },
+                        { "bind": { "to": "status" } },
+                        { "bind": { "to": "predecessors" } }
+                    ],
+                    "dataReductionAlgorithm": { "top": { "count": 30000 } }
+                }
+            }
+        }
+    ],
+    "objects": {
+        "general": {
+            "properties": {
+                "background": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "sidebar": {
+            "properties": {
+                "level1Bg":     { "type": { "fill": { "solid": { "color": true } } } },
+                "level1Text":   { "type": { "fill": { "solid": { "color": true } } } },
+                "level1Border": { "type": { "fill": { "solid": { "color": true } } } },
+                "level2Bg":     { "type": { "fill": { "solid": { "color": true } } } },
+                "level2Text":   { "type": { "fill": { "solid": { "color": true } } } },
+                "level2Border": { "type": { "fill": { "solid": { "color": true } } } },
+                "level3Bg":     { "type": { "fill": { "solid": { "color": true } } } },
+                "level3Text":   { "type": { "fill": { "solid": { "color": true } } } },
+                "level3Border": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        },
+        "bars": {
+            "properties": {
+                "actualColor":    { "type": { "fill": { "solid": { "color": true } } } },
+                "plannedColor":   { "type": { "fill": { "solid": { "color": true } } } },
+                "useStatusColor": { "type": { "bool": true } },
+                "barHeight":      { "type": { "numeric": true } }
+            }
+        },
+        "grid": {
+            "properties": {
+                "lineColor":    { "type": { "fill": { "solid": { "color": true } } } },
+                "showWeekends": { "type": { "bool": true } }
+            }
+        },
+        "todayLine": {
+            "properties": {
+                "show":  { "type": { "bool": true } },
+                "color": { "type": { "fill": { "solid": { "color": true } } } }
+            }
+        }
+    },
+    "privileges": [],
+    "suppressDefaultTitle": true
+}
