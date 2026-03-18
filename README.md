@@ -7,6 +7,26 @@ Suporta múltiplos níveis de hierarquia (AWP), datas planejadas/reais, baseline
 
 ## Histórico de Versões
 
+### V3 — Customização Dinâmica de Colunas e Refinamento de Legibilidade
+> Branch: `V3`
+
+**Novo card "Colunas" no painel de formatação**
+- Toggles para ocultar/exibir individualmente as colunas **Cronograma**, **Status** e **%**
+- Controles de largura independente (em pixels) para cada coluna: Atividade, Cronograma, Status e %
+- Configuração separada de tamanho de fonte para rótulos de atividade e para datas
+- A largura total da sidebar recalcula dinamicamente — o Gantt expande automaticamente para preencher o espaço remanescente
+
+**Melhorias de legibilidade no Cronograma**
+- Fonte das datas padrão reduzida de 9px → 8px para eliminar corte com ellipsis
+- Separador de data compactado (`→` sem espaços) — economiza ~10px por linha, evitando truncamento no padrão `13/12/25→31/01/26`
+- Usuário pode ajustar a fonte das datas de 6 a 13px ou expandir a largura da coluna conforme necessidade
+
+**Compactação e layout responsivo**
+- Sidebar com `min-width` dinâmico: ocultar colunas libera espaço real para o gráfico
+- Layout calculado via injeção de `<style>` em tempo real a cada ciclo de formatação — sem re-render completo do DOM
+
+---
+
 ### V2 — Refinamento de UX e Correções de Data-Binding
 > Branch: `V2`
 
@@ -68,8 +88,8 @@ Suporta múltiplos níveis de hierarquia (AWP), datas planejadas/reais, baseline
 ```
 ganttChart/
 ├── src/
-│   ├── visual.ts          # Lógica principal (~790 linhas)
-│   └── settings.ts        # Modelo de formatação (5 cards)
+│   ├── visual.ts          # Lógica principal (~850 linhas)
+│   └── settings.ts        # Modelo de formatação (6 cards)
 ├── style/
 │   └── visual.less        # Estilos completos
 ├── capabilities.json      # Data roles + objetos de formatação

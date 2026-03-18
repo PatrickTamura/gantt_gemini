@@ -1,9 +1,9 @@
 // ─── Gantt AWP Visual — Styles ────────────────────────────────────────────────
 @font: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-@row-h: 52px;
-@hdr-h: 55px;
+@row-h: 38px;
+@hdr-h: 44px;
 @sidebar-w: 480px;
-@toolbar-h: 46px;
+@toolbar-h: 36px;
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -28,8 +28,8 @@
     justify-content: space-between;
     background: #fff;
     border-bottom: 1px solid #e2e8f0;
-    padding: 0 10px;
-    gap: 8px;
+    padding: 0 8px;
+    gap: 6px;
     box-shadow: 0 1px 3px rgba(0,0,0,0.05);
 
     .g-tb-left {
@@ -159,7 +159,7 @@
     align-items: center;
     background: #f1f5f9;
     border-bottom: 2px solid #cbd5e1;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 700;
     color: #334155;
     text-transform: uppercase;
@@ -177,34 +177,34 @@
 }
 
 .g-col-dates {
-    width: 140px;
-    min-width: 140px;
+    width: 118px;
+    min-width: 118px;
     border-left: 1px solid #f1f5f9;
     height: 100%;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    padding: 0 8px;
-    gap: 3px;
+    padding: 0 5px;
+    gap: 1px;
 }
 
 .g-col-status {
-    width: 78px;
-    min-width: 78px;
+    width: 68px;
+    min-width: 68px;
     border-left: 1px solid #f1f5f9;
     display: flex;
     align-items: center;
     justify-content: center;
-    padding: 0 4px;
+    padding: 0 3px;
 }
 
 .g-col-pct {
-    width: 40px;
-    min-width: 40px;
+    width: 32px;
+    min-width: 32px;
     border-left: 1px solid #f1f5f9;
     font-weight: 700;
     text-align: center;
-    font-size: 10px;
+    font-size: 9px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -255,8 +255,8 @@
     -webkit-box-orient: vertical;
     white-space: normal;
     word-break: break-word;
-    font-size: 11px;
-    line-height: 1.25;
+    font-size: 10px;
+    line-height: 1.2;
 }
 
 .g-drow {
@@ -294,21 +294,21 @@
     .g-dpfx-plan {
         font-size: 7px;
         font-weight: 900;
-        color: #f59e0b;  // amber = planned/baseline
+        color: #f59e0b;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         flex-shrink: 0;
-        width: 14px;
+        width: 12px;
     }
 
     .g-dpfx-real {
         font-size: 7px;
         font-weight: 900;
-        color: #22c55e;  // green = real/actual
+        color: #22c55e;
         text-transform: uppercase;
         letter-spacing: 0.04em;
         flex-shrink: 0;
-        width: 14px;
+        width: 12px;
     }
 
     span:last-child {
@@ -324,8 +324,8 @@
 }
 
 .g-badge {
-    font-size: 8px;
-    padding: 2px 6px;
+    font-size: 7px;
+    padding: 1px 5px;
     border-radius: 999px;
     font-weight: 700;
     text-transform: uppercase;
@@ -347,7 +347,7 @@
     &::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
 }
 
-// Timeline header (sticky)
+// Timeline header (sticky) — two-row layout: month band + day row
 .g-th {
     position: sticky;
     top: 0;
@@ -355,9 +355,54 @@
     height: @hdr-h;
     background: #f8fafc;
     border-bottom: 2px solid #e2e8f0;
+    overflow: hidden;       // clip month overflow at header edge
+}
+
+// Month band row (absolute, top half)
+.g-th-months {
+    position: absolute;
+    top: 0;
+    left: 0;
+    height: 50%;
     display: flex;
     align-items: stretch;
-    overflow: visible;
+    border-bottom: 1px solid #e2e8f0;
+    background: #eef2ff;    // subtle indigo tint for month row
+}
+
+// Day number row (absolute, bottom half)
+.g-th-days {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    height: 50%;
+    display: flex;
+    align-items: stretch;
+}
+
+// One block per month inside .g-th-months
+.g-month-block {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-right: 2px solid #c7d2fe;
+    overflow: hidden;
+    pointer-events: none;
+
+    span {
+        font-size: 9px;
+        font-weight: 900;
+        color: #3730a3;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        white-space: nowrap;
+        // sticky-style: clamp text inside viewport using sticky positioning trick
+        position: sticky;
+        left: 4px;
+    }
 }
 
 .g-day-cell {
@@ -367,16 +412,19 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    justify-content: center;
     overflow: visible;
 }
 
+// Legacy .g-month-lbl kept for compact-mode fallback
 .g-month-lbl {
     position: absolute;
-    top: 8px;
+    top: 50%;
     left: 0;
     right: 0;
+    transform: translateY(-50%);
     text-align: center;
-    font-size: 9px;
+    font-size: 8px;
     font-weight: 900;
     color: #2563eb;
     pointer-events: none;
@@ -386,12 +434,9 @@
 }
 
 .g-day-num {
-    position: absolute;
-    bottom: 7px;
-    width: 100%;
-    text-align: center;
-    font-size: 10px;
+    font-size: 9px;
     font-weight: 600;
+    line-height: 1;
 }
 
 // Timeline body

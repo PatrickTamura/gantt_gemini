@@ -9,9 +9,14 @@ class GeneralCard extends formattingSettings.SimpleCard {
         displayName: "Cor de Fundo do Visual",
         value: { value: "#f8fafc" }
     });
+    showToolbar = new formattingSettings.ToggleSwitch({
+        name: "showToolbar",
+        displayName: "Mostrar Barra de Controles",
+        value: true
+    });
     name = "general";
     displayName = "Geral";
-    slices = [this.background];
+    slices = [this.background, this.showToolbar];
 }
 
 // ─── Sidebar ─────────────────────────────────────────────────────────────────
@@ -49,6 +54,56 @@ class SidebarCard extends formattingSettings.SimpleCard {
         this.level1Bg, this.level1Text, this.level1Border,
         this.level2Bg, this.level2Text, this.level2Border,
         this.level3Bg, this.level3Text, this.level3Border
+    ];
+}
+
+// ─── Columns ──────────────────────────────────────────────────────────────────
+class ColumnsCard extends formattingSettings.SimpleCard {
+    showDates = new formattingSettings.ToggleSwitch({
+        name: "showDates", displayName: "Mostrar Coluna: Cronograma", value: true
+    });
+    showStatus = new formattingSettings.ToggleSwitch({
+        name: "showStatus", displayName: "Mostrar Coluna: Status", value: true
+    });
+    showPct = new formattingSettings.ToggleSwitch({
+        name: "showPct", displayName: "Mostrar Coluna: %", value: true
+    });
+    wbsWidth = new formattingSettings.NumUpDown({
+        name: "wbsWidth", displayName: "Largura mínima: Atividade (px)", value: 140,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 80 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 350 } }
+    });
+    datesWidth = new formattingSettings.NumUpDown({
+        name: "datesWidth", displayName: "Largura: Cronograma (px)", value: 110,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 70 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 220 } }
+    });
+    statusWidth = new formattingSettings.NumUpDown({
+        name: "statusWidth", displayName: "Largura: Status (px)", value: 68,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 40 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 140 } }
+    });
+    pctWidth = new formattingSettings.NumUpDown({
+        name: "pctWidth", displayName: "Largura: % (px)", value: 32,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 20 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 80 } }
+    });
+    labelFontSize = new formattingSettings.NumUpDown({
+        name: "labelFontSize", displayName: "Fonte: Atividade (px)", value: 10,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 7 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 16 } }
+    });
+    dateFontSize = new formattingSettings.NumUpDown({
+        name: "dateFontSize", displayName: "Fonte: Datas (px)", value: 8,
+        options: { minValue: { type: powerbi.visuals.ValidatorType.Min, value: 6 },
+                   maxValue: { type: powerbi.visuals.ValidatorType.Max, value: 13 } }
+    });
+    name = "columns";
+    displayName = "Colunas";
+    slices = [
+        this.showDates, this.showStatus, this.showPct,
+        this.wbsWidth, this.datesWidth, this.statusWidth, this.pctWidth,
+        this.labelFontSize, this.dateFontSize
     ];
 }
 
@@ -101,12 +156,13 @@ class TodayCard extends formattingSettings.SimpleCard {
 
 // ─── Model ────────────────────────────────────────────────────────────────────
 export class VisualFormattingSettingsModel extends formattingSettings.Model {
-    general  = new GeneralCard();
-    sidebar  = new SidebarCard();
-    bars     = new BarsCard();
-    grid     = new GridCard();
+    general   = new GeneralCard();
+    columns   = new ColumnsCard();
+    sidebar   = new SidebarCard();
+    bars      = new BarsCard();
+    grid      = new GridCard();
     todayLine = new TodayCard();
-    cards = [this.general, this.sidebar, this.bars, this.grid, this.todayLine];
+    cards = [this.general, this.columns, this.sidebar, this.bars, this.grid, this.todayLine];
 }
 
 import powerbi from "powerbi-visuals-api";

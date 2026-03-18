@@ -73,7 +73,21 @@
     "objects": {
         "general": {
             "properties": {
-                "background": { "type": { "fill": { "solid": { "color": true } } } }
+                "background":   { "type": { "fill": { "solid": { "color": true } } } },
+                "showToolbar":  { "type": { "bool": true } }
+            }
+        },
+        "columns": {
+            "properties": {
+                "showDates":     { "type": { "bool": true } },
+                "showStatus":    { "type": { "bool": true } },
+                "showPct":       { "type": { "bool": true } },
+                "wbsWidth":      { "type": { "numeric": true } },
+                "datesWidth":    { "type": { "numeric": true } },
+                "statusWidth":   { "type": { "numeric": true } },
+                "pctWidth":      { "type": { "numeric": true } },
+                "labelFontSize": { "type": { "numeric": true } },
+                "dateFontSize":  { "type": { "numeric": true } }
             }
         },
         "sidebar": {

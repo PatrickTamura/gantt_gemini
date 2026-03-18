@@ -88,7 +88,7 @@ export class Visual implements IVisual {
     <div class="g-sidebar" id="gSidebar">
       <div class="g-sh">
         <div id="gRulerSpacer" style="flex-shrink:0;min-width:4px;width:4px"></div>
-        <div class="g-col-wbs">Estrutura AWP / Atividade</div>
+        <div class="g-col-wbs">Atividade</div>
         <div class="g-col-dates">Cronograma</div>
         <div class="g-col-status">Status</div>
         <div class="g-col-pct">%</div>
@@ -152,6 +152,8 @@ export class Visual implements IVisual {
 
         this.currentData = this.parseTable(dv);
         this.applyBackground();
+        this.applyToolbarVisibility();
+        this.applyColumnStyles();
         this.render();
         // scroll to today on first paint
         setTimeout(() => this.scrollToToday(), 150);
@@ -175,6 +177,38 @@ export class Visual implements IVisual {
         const bg   = this.formattingSettings.general.background.value?.value ?? "#f8fafc";
         const wrap = this.HOST.querySelector(".g-wrap") as HTMLElement;
         if (wrap) wrap.style.background = bg;
+    }
+
+    private applyToolbarVisibility(): void {
+        const tb = this.HOST.querySelector(".g-toolbar") as HTMLElement;
+        if (!tb) return;
+        tb.style.display = this.formattingSettings.general.showToolbar.value !== false ? "flex" : "none";
+    }
+
+    private applyColumnStyles(): void {
+        const c = this.formattingSettings.columns;
+        const showDates  = c.showDates.value  !== false;
+        const showStatus = c.showStatus.value !== false;
+        const showPct    = c.showPct.value    !== false;
+        const datesW  = Math.max(70,  Math.min(220, c.datesWidth.value  ?? 110));
+        const statusW = Math.max(40,  Math.min(140, c.statusWidth.value ?? 68));
+        const pctW    = Math.max(20,  Math.min(80,  c.pctWidth.value    ?? 32));
+        const lblFs   = Math.max(7,   Math.min(16,  c.labelFontSize.value ?? 10));
+        const dateFs  = Math.max(6,   Math.min(13,  c.dateFontSize.value  ?? 8));
+
+        let styleEl = this.HOST.querySelector("#g-col-style") as HTMLStyleElement;
+        if (!styleEl) {
+            styleEl = document.createElement("style");
+            styleEl.id = "g-col-style";
+            this.HOST.appendChild(styleEl);
+        }
+        styleEl.textContent = [
+            `.g-col-dates  { width:${datesW}px !important; min-width:${datesW}px !important; display:${showDates  ? 'flex' : 'none'} !important; }`,
+            `.g-col-status { width:${statusW}px !important; min-width:${statusW}px !important; display:${showStatus ? 'flex' : 'none'} !important; }`,
+            `.g-col-pct    { width:${pctW}px !important; min-width:${pctW}px !important; display:${showPct    ? 'flex' : 'none'} !important; }`,
+            `.g-rlabel     { font-size:${lblFs}px !important; }`,
+            `.g-drow2 span:last-child { font-size:${dateFs}px !important; }`,
+        ].join("\n");
     }
 
     private parseDate(v: PrimitiveValue): Date | undefined {
@@ -335,13 +369,34 @@ export class Visual implements IVisual {
         if (!container) return;
         container.innerHTML = "";
         const s = this.formattingSettings;
-        const ROW_H   = 52;
+        const ROW_H   = 38;
         const STRIP_W = 4;
 
         // Keep ruler spacer in sticky header aligned with data rows
         const maxDepth = visible.length > 0 ? Math.max(...visible.map(n => n.level)) : 0;
         const rulerSpacer = this.HOST.querySelector("#gRulerSpacer") as HTMLElement;
-        if (rulerSpacer) rulerSpacer.style.width = ((maxDepth + 1) * STRIP_W) + "px";
+        const rulerTotalW = (maxDepth + 1) * STRIP_W;
+        if (rulerSpacer) rulerSpacer.style.width = rulerTotalW + "px";
+
+        // Update sidebar width dynamically based on visible columns
+        const c = s.columns;
+        const showDates  = c.showDates.value  !== false;
+        const showStatus = c.showStatus.value !== false;
+        const showPct    = c.showPct.value    !== false;
+        const wbsW    = Math.max(80, Math.min(350, c.wbsWidth.value   ?? 140));
+        const datesW  = Math.max(70, Math.min(220, c.datesWidth.value  ?? 110));
+        const statusW = Math.max(40, Math.min(140, c.statusWidth.value ?? 68));
+        const pctW    = Math.max(20, Math.min(80,  c.pctWidth.value    ?? 32));
+        const totalSidebarW = wbsW
+            + (showDates  ? datesW  : 0)
+            + (showStatus ? statusW : 0)
+            + (showPct    ? pctW    : 0)
+            + rulerTotalW;
+        const sidebarEl = this.HOST.querySelector("#gSidebar") as HTMLElement;
+        if (sidebarEl) {
+            sidebarEl.style.width    = totalSidebarW + "px";
+            sidebarEl.style.minWidth = totalSidebarW + "px";
+        }
 
         visible.forEach(node => {
             const lvl = this.getLevelStyle(node.level, s);
@@ -369,8 +424,8 @@ export class Visual implements IVisual {
   <span class="g-rlabel" title="${this.esc(node.label)}">${this.esc(node.label)}</span>
 </div>
 <div class="g-col-dates">
-  <div class="g-drow2"><span class="g-dpfx g-dpfx-plan">PL</span><span>${this.fmtShort(node.plannedStart)} → ${this.fmtShort(node.plannedEnd)}</span></div>
-  <div class="g-drow2"><span class="g-dpfx g-dpfx-real">RL</span><span>${this.fmtShort(node.actualStart)} → ${this.fmtShort(node.actualEnd)}</span></div>
+  <div class="g-drow2"><span class="g-dpfx g-dpfx-plan">PL</span><span>${this.fmtShort(node.plannedStart)}→${this.fmtShort(node.plannedEnd)}</span></div>
+  <div class="g-drow2"><span class="g-dpfx g-dpfx-real">RL</span><span>${this.fmtShort(node.actualStart)}→${this.fmtShort(node.actualEnd)}</span></div>
 </div>
 <div class="g-col-status">
   ${node.status
@@ -415,7 +470,7 @@ export class Visual implements IVisual {
         svgEl.innerHTML   = "";
         if (defs) svgEl.appendChild(defs);
 
-        const ROW_H    = 52;
+        const ROW_H    = 38;
         const totalDays = Math.ceil((this.maxDate.getTime() - this.minDate.getTime()) / 86400000);
         const totalW    = totalDays * this.dayWidth;
         const totalH    = visible.length * ROW_H;
@@ -433,49 +488,71 @@ export class Visual implements IVisual {
         body.style.width = totalW + "px";
         body.style.height= totalH + "px";
 
-        // header: month names + day numbers
+        // ── Timeline header: two bands (month / day) ──────────────────────────
         hdr.innerHTML = "";
         const compactMode = this.dayWidth < 16;
+
+        // Month band — one absolute block per month spanning all its days
+        const monthsRow = document.createElement("div");
+        monthsRow.className = "g-th-months";
+        monthsRow.style.width = totalW + "px";
+
+        // Day row — one cell per day (hidden in compact mode)
+        const daysRow = document.createElement("div");
+        daysRow.className = "g-th-days";
+        daysRow.style.width = totalW + "px";
+
         let cur = new Date(this.minDate);
+        let monthStartX = 0;
+        let monthStartIdx = 0;
+        let lastMonth = -1;
+
+        const flushMonthBlock = (endIdx: number, refDate: Date) => {
+            const blockW = (endIdx - monthStartX) * this.dayWidth;
+            if (blockW <= 0) return;
+            const block = document.createElement("div");
+            block.className = "g-month-block";
+            block.style.left  = (monthStartX * this.dayWidth) + "px";
+            block.style.width = blockW + "px";
+            const label = document.createElement("span");
+            const mo = refDate.toLocaleDateString("pt-BR", { month: compactMode ? "short" : "long" })
+                               .replace(".", "").toUpperCase();
+            label.textContent = `${mo} ${refDate.getFullYear()}`;
+            block.appendChild(label);
+            monthsRow.appendChild(block);
+        };
+
         for (let i = 0; i < totalDays; i++) {
-            const isFirst   = cur.getDate() === 1 || i === 0;
             const isWeekend = cur.getDay() === 0 || cur.getDay() === 6;
-            const cell = document.createElement("div");
-            cell.className = "g-day-cell";
-            cell.style.width = this.dayWidth + "px";
-            if (!compactMode && isWeekend && showWeekends) cell.style.background = "#f1f5f9";
+            const mo = cur.getMonth();
 
-            if (isFirst) {
-                const ml = document.createElement("span");
-                ml.className = "g-month-lbl";
-                if (compactMode) {
-                    const daysInMonth   = new Date(cur.getFullYear(), cur.getMonth() + 1, 0).getDate();
-                    const daysRemaining = i === 0 ? (daysInMonth - cur.getDate() + 1) : daysInMonth;
-                    const mo = cur.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
-                    const yr = String(cur.getFullYear()).slice(-2);
-                    ml.textContent     = `${mo}/${yr}`;
-                    ml.style.width     = (daysRemaining * this.dayWidth) + "px";
-                    ml.style.top       = "50%";
-                    ml.style.transform = "translateY(-50%)";
-                    ml.style.overflow  = "visible";
-                } else {
-                    ml.textContent = cur.toLocaleDateString("pt-BR", { month: "long" }).toUpperCase();
-                }
-                cell.appendChild(ml);
+            // flush previous month block when month changes
+            if (mo !== lastMonth && i > 0) {
+                // record end of previous month
+                const prevDate = new Date(cur);
+                prevDate.setDate(prevDate.getDate() - 1);
+                flushMonthBlock(i, new Date(prevDate.getFullYear(), prevDate.getMonth(), 1));
+                monthStartX = i;
             }
+            if (mo !== lastMonth) lastMonth = mo;
 
+            // day cell (bottom half)
             if (!compactMode) {
+                const cell = document.createElement("div");
+                cell.className = "g-day-cell";
+                cell.style.width = this.dayWidth + "px";
+                if (isWeekend && showWeekends) cell.style.background = "#f1f5f9";
+
                 const dl = document.createElement("span");
                 dl.className   = "g-day-num";
                 dl.style.color = isWeekend ? "#94a3b8" : "#475569";
                 dl.textContent = String(cur.getDate());
                 cell.appendChild(dl);
+                daysRow.appendChild(cell);
             }
 
-            hdr.appendChild(cell);
-
-            // vertical grid line (compact mode: month boundaries only)
-            if (!compactMode || isFirst) {
+            // vertical grid line
+            if (!compactMode || (cur.getDate() === 1 || i === 0)) {
                 const vl = document.createElement("div");
                 vl.className = "g-vline";
                 vl.style.left        = (i * this.dayWidth) + "px";
@@ -487,6 +564,14 @@ export class Visual implements IVisual {
 
             cur.setDate(cur.getDate() + 1);
         }
+        // flush last month block
+        const lastRef = new Date(cur);
+        lastRef.setDate(lastRef.getDate() - 1);
+        flushMonthBlock(totalDays, new Date(lastRef.getFullYear(), lastRef.getMonth(), 1));
+
+        hdr.appendChild(monthsRow);
+        if (!compactMode) hdr.appendChild(daysRow);
+        void monthStartIdx; // suppress unused-var warning
 
         // today line
         if (todayEl) {
@@ -613,9 +698,9 @@ export class Visual implements IVisual {
                 if (!srcEndDate || !tgtStartDate) return;
 
                 const sX = this.getX(srcEndDate) + this.dayWidth;
-                const sY = srcEntry.top + 26;
+                const sY = srcEntry.top + 19;
                 const tX = this.getX(tgtStartDate);
-                const tY = tgtEntry.top + 26;
+                const tY = tgtEntry.top + 19;
 
                 const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
                 let d: string;
