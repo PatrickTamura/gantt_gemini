@@ -64,7 +64,6 @@ export class Visual implements IVisual {
   <!-- toolbar -->
   <div class="g-toolbar">
     <div class="g-tb-left">
-      <span class="g-title">AWP <em>GANTT</em></span>
       <div class="g-group">
         <button class="g-btn" id="gZoomOut">Zoom&nbsp;−</button>
         <span class="g-zoom-lbl" id="gZoomLbl">100%</span>
@@ -88,6 +87,7 @@ export class Visual implements IVisual {
     <!-- sidebar -->
     <div class="g-sidebar" id="gSidebar">
       <div class="g-sh">
+        <div id="gRulerSpacer" style="flex-shrink:0;min-width:4px;width:4px"></div>
         <div class="g-col-wbs">Estrutura AWP / Atividade</div>
         <div class="g-col-dates">Cronograma</div>
         <div class="g-col-status">Status</div>
@@ -189,6 +189,11 @@ export class Visual implements IVisual {
         return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "numeric" });
     }
 
+    private fmtShort(d: Date | undefined): string {
+        if (!d) return "--/--/--";
+        return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
+    }
+
     private esc(s: string): string {
         return s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
                 .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -251,8 +256,10 @@ export class Visual implements IVisual {
                         nodeMap.get(parentKey)?.children.push(node);
                     else
                         roots.push(node);
-                } else if (isLeaf) {
-                    nodeMap.get(key)!.isLeaf = true;
+                } else {
+                    // keep isLeaf in sync: if this row goes deeper, node is not a leaf
+                    if (!isLeaf) nodeMap.get(key)!.isLeaf = false;
+                    else         nodeMap.get(key)!.isLeaf = true;
                 }
 
                 // assign leaf data
@@ -271,8 +278,8 @@ export class Visual implements IVisual {
 
         // aggregate parent dates & completion
         const agg = (n: GanttNode): void => {
-            if (!n.isLeaf) n.children.forEach(agg);
-            if (n.isLeaf || n.children.length === 0) return;
+            n.children.forEach(agg);          // always recurse depth-first
+            if (n.children.length === 0) return; // leaves: nothing to aggregate
             const starts  = n.children.map(c => c.actualStart  ?? c.plannedStart ).filter(Boolean) as Date[];
             const ends    = n.children.map(c => c.actualEnd    ?? c.plannedEnd   ).filter(Boolean) as Date[];
             const pStarts = n.children.map(c => c.plannedStart).filter(Boolean) as Date[];
@@ -328,14 +335,18 @@ export class Visual implements IVisual {
         if (!container) return;
         container.innerHTML = "";
         const s = this.formattingSettings;
-        const ROW_H = 52;
+        const ROW_H   = 52;
+        const STRIP_W = 4;
+
+        // Keep ruler spacer in sticky header aligned with data rows
+        const maxDepth = visible.length > 0 ? Math.max(...visible.map(n => n.level)) : 0;
+        const rulerSpacer = this.HOST.querySelector("#gRulerSpacer") as HTMLElement;
+        if (rulerSpacer) rulerSpacer.style.width = ((maxDepth + 1) * STRIP_W) + "px";
 
         visible.forEach(node => {
             const lvl = this.getLevelStyle(node.level, s);
             const sc  = this.statusColors(node.status);
-            const startDate = node.actualStart ?? node.plannedStart;
-            const endDate   = node.actualEnd   ?? node.plannedEnd;
-            const hasChild  = node.children.length > 0;
+            const hasChild   = node.children.length > 0;
             const toggleChar = hasChild ? (node.expanded ? "▼" : "▶") : "";
 
             const row = document.createElement("div");
@@ -343,18 +354,23 @@ export class Visual implements IVisual {
             row.style.height     = ROW_H + "px";
             row.style.background = lvl.bg;
             row.style.color      = lvl.text;
-            if (node.level > 0) row.style.borderLeft = `4px solid ${lvl.border}`;
             if (node.level === 0) row.style.fontWeight = "800";
             else if (node.level === 1) row.style.fontWeight = "700";
 
-            row.innerHTML = `
-<div class="g-col-wbs" style="padding-left:${lvl.pl}px">
+            // ── Ruler: stacked strips (one per ancestor level) ─────────────
+            let rulerHtml = `<div class="g-ruler" style="width:${(node.level + 1) * STRIP_W}px">`;
+            for (let l = 0; l <= node.level; l++) {
+                rulerHtml += `<div class="g-ruler-strip" style="left:${l * STRIP_W}px;background:${this.getLevelStripColor(l, s)}"></div>`;
+            }
+            rulerHtml += `</div>`;
+
+            row.innerHTML = rulerHtml + `<div class="g-col-wbs" style="padding-left:${lvl.pl}px">
   <span class="g-toggle" data-nid="${this.esc(node.id)}">${toggleChar}</span>
   <span class="g-rlabel" title="${this.esc(node.label)}">${this.esc(node.label)}</span>
 </div>
 <div class="g-col-dates">
-  <div class="g-drow"><span class="g-dpfx">Início</span><span>${this.fmt(startDate)}</span></div>
-  <div class="g-drow"><span class="g-dpfx">Fim</span><span>${this.fmt(endDate)}</span></div>
+  <div class="g-drow2"><span class="g-dpfx g-dpfx-plan">PL</span><span>${this.fmtShort(node.plannedStart)} → ${this.fmtShort(node.plannedEnd)}</span></div>
+  <div class="g-drow2"><span class="g-dpfx g-dpfx-real">RL</span><span>${this.fmtShort(node.actualStart)} → ${this.fmtShort(node.actualEnd)}</span></div>
 </div>
 <div class="g-col-status">
   ${node.status
@@ -364,9 +380,9 @@ export class Visual implements IVisual {
 <div class="g-col-pct">${node.completion !== undefined ? node.completion + "%" : ""}</div>`;
 
             // click row → scroll timeline to start date
+            const scrollDate = node.actualStart ?? node.plannedStart;
             row.addEventListener("click", () => {
-                const d = startDate;
-                if (d) this.scrollToDate(d);
+                if (scrollDate) this.scrollToDate(scrollDate);
             });
 
             // toggle expand/collapse
@@ -419,6 +435,7 @@ export class Visual implements IVisual {
 
         // header: month names + day numbers
         hdr.innerHTML = "";
+        const compactMode = this.dayWidth < 16;
         let cur = new Date(this.minDate);
         for (let i = 0; i < totalDays; i++) {
             const isFirst   = cur.getDate() === 1 || i === 0;
@@ -426,29 +443,47 @@ export class Visual implements IVisual {
             const cell = document.createElement("div");
             cell.className = "g-day-cell";
             cell.style.width = this.dayWidth + "px";
-            if (isWeekend && showWeekends) cell.style.background = "#f1f5f9";
+            if (!compactMode && isWeekend && showWeekends) cell.style.background = "#f1f5f9";
 
             if (isFirst) {
                 const ml = document.createElement("span");
-                ml.className   = "g-month-lbl";
-                ml.textContent = cur.toLocaleDateString("pt-BR", { month: "long" }).toUpperCase();
+                ml.className = "g-month-lbl";
+                if (compactMode) {
+                    const daysInMonth   = new Date(cur.getFullYear(), cur.getMonth() + 1, 0).getDate();
+                    const daysRemaining = i === 0 ? (daysInMonth - cur.getDate() + 1) : daysInMonth;
+                    const mo = cur.toLocaleDateString("pt-BR", { month: "short" }).replace(".", "").toUpperCase();
+                    const yr = String(cur.getFullYear()).slice(-2);
+                    ml.textContent     = `${mo}/${yr}`;
+                    ml.style.width     = (daysRemaining * this.dayWidth) + "px";
+                    ml.style.top       = "50%";
+                    ml.style.transform = "translateY(-50%)";
+                    ml.style.overflow  = "visible";
+                } else {
+                    ml.textContent = cur.toLocaleDateString("pt-BR", { month: "long" }).toUpperCase();
+                }
                 cell.appendChild(ml);
             }
-            const dl = document.createElement("span");
-            dl.className   = "g-day-num";
-            dl.style.color = isWeekend ? "#94a3b8" : "#475569";
-            dl.textContent = String(cur.getDate());
-            cell.appendChild(dl);
+
+            if (!compactMode) {
+                const dl = document.createElement("span");
+                dl.className   = "g-day-num";
+                dl.style.color = isWeekend ? "#94a3b8" : "#475569";
+                dl.textContent = String(cur.getDate());
+                cell.appendChild(dl);
+            }
+
             hdr.appendChild(cell);
 
-            // vertical grid line
-            const vl = document.createElement("div");
-            vl.className = "g-vline";
-            vl.style.left        = (i * this.dayWidth) + "px";
-            vl.style.borderColor = lineColor;
-            if (isWeekend && showWeekends) vl.style.background = "rgba(241,245,249,0.5)";
-            vl.style.width = this.dayWidth + "px";
-            grid.appendChild(vl);
+            // vertical grid line (compact mode: month boundaries only)
+            if (!compactMode || isFirst) {
+                const vl = document.createElement("div");
+                vl.className = "g-vline";
+                vl.style.left        = (i * this.dayWidth) + "px";
+                vl.style.borderColor = compactMode ? "#cbd5e1" : lineColor;
+                if (!compactMode && isWeekend && showWeekends) vl.style.background = "rgba(241,245,249,0.5)";
+                vl.style.width = this.dayWidth + "px";
+                grid.appendChild(vl);
+            }
 
             cur.setDate(cur.getDate() + 1);
         }
@@ -477,48 +512,89 @@ export class Visual implements IVisual {
             hl.style.borderColor = lineColor;
             grid.appendChild(hl);
 
-            // store for arrows
+            // store for dependency arrows
             if (node.uniqueId)
                 posMap.set(node.uniqueId, { node, top });
 
-            // planned baseline bar (thin, behind)
-            if (node.plannedStart && node.plannedEnd) {
-                const pX = this.getX(node.plannedStart);
-                const pW = Math.max(this.getX(node.plannedEnd) - pX, 4);
-                const pb = document.createElement("div");
-                pb.className = "g-bar-plan";
-                pb.style.left       = pX + "px";
-                pb.style.top        = (top + ROW_H - 12) + "px";
-                pb.style.width      = pW + "px";
-                pb.style.background = plannedColor;
-                barsDiv.appendChild(pb);
-            }
+            if (!node.isLeaf) {
+                // ── SUMMARY BAR — Primavera P6 style (triangular endcaps) ──────────
+                const drawStart = node.actualStart ?? node.plannedStart;
+                const drawEnd   = node.actualEnd   ?? node.plannedEnd;
+                if (drawStart && drawEnd) {
+                    const sx  = this.getX(drawStart);
+                    const sw  = Math.max(this.getX(drawEnd) - sx, 14);
+                    const SH  = 6;                          // cap bar height (px)
+                    const TH  = 8;                          // triangle extra height (px)
+                    const TW  = Math.min(7, sw / 2);        // triangle width (px)
+                    const barY = top + Math.round((ROW_H - SH - TH) / 2);
+                    const bc  = this.levelBarColor(node.level, actualColor);
 
-            // actual bar
-            if (node.actualStart && node.actualEnd) {
-                const aX = this.getX(node.actualStart);
-                const aW = Math.max(this.getX(node.actualEnd) - aX, 4);
-                const bc = useStatusClr
-                    ? this.statusColors(node.status).bar
-                    : this.levelBarColor(node.level, actualColor);
+                    const g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+                    g.setAttribute("fill", bc);
 
-                const bar = document.createElement("div");
-                bar.className = "g-bar-act";
-                bar.style.left       = aX + "px";
-                bar.style.top        = (top + Math.round((ROW_H - barH) / 2) - 1) + "px";
-                bar.style.width      = aW + "px";
-                bar.style.height     = barH + "px";
-                bar.style.background = bc;
-                if (aW > 50) bar.textContent = node.label;
-                barsDiv.appendChild(bar);
+                    // cap rectangle
+                    const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+                    rect.setAttribute("x",      String(sx));
+                    rect.setAttribute("y",      String(barY));
+                    rect.setAttribute("width",  String(sw));
+                    rect.setAttribute("height", String(SH));
+                    rect.setAttribute("rx",     "1");
+                    g.appendChild(rect);
 
-                // completion overlay
-                if (node.isLeaf && node.completion && node.completion > 0) {
-                    const fill = document.createElement("div");
-                    fill.className = "g-bar-fill";
-                    fill.style.width  = Math.round(aW * node.completion / 100) + "px";
-                    fill.style.height = barH + "px";
-                    bar.appendChild(fill);
+                    // left endcap — triangle pointing down-left
+                    const lTri = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+                    lTri.setAttribute("points",
+                        `${sx},${barY} ${sx + TW},${barY} ${sx},${barY + SH + TH}`);
+                    g.appendChild(lTri);
+
+                    // right endcap — triangle pointing down-right
+                    const rTri = document.createElementNS("http://www.w3.org/2000/svg", "polygon");
+                    rTri.setAttribute("points",
+                        `${sx + sw},${barY} ${sx + sw - TW},${barY} ${sx + sw},${barY + SH + TH}`);
+                    g.appendChild(rTri);
+
+                    svgEl.appendChild(g);
+                }
+            } else {
+                // ── LEAF: planned baseline bar (thin, behind) ─────────────────────
+                if (node.plannedStart && node.plannedEnd) {
+                    const pX = this.getX(node.plannedStart);
+                    const pW = Math.max(this.getX(node.plannedEnd) - pX, 4);
+                    const pb = document.createElement("div");
+                    pb.className = "g-bar-plan";
+                    pb.style.left       = pX + "px";
+                    pb.style.top        = (top + ROW_H - 12) + "px";
+                    pb.style.width      = pW + "px";
+                    pb.style.background = plannedColor;
+                    barsDiv.appendChild(pb);
+                }
+
+                // ── LEAF: actual bar ──────────────────────────────────────────────
+                if (node.actualStart && node.actualEnd) {
+                    const aX = this.getX(node.actualStart);
+                    const aW = Math.max(this.getX(node.actualEnd) - aX, 4);
+                    const bc = useStatusClr
+                        ? this.statusColors(node.status).bar
+                        : actualColor;   // fix: respects user's chosen actualColor
+
+                    const bar = document.createElement("div");
+                    bar.className = "g-bar-act";
+                    bar.style.left       = aX + "px";
+                    bar.style.top        = (top + Math.round((ROW_H - barH) / 2) - 1) + "px";
+                    bar.style.width      = aW + "px";
+                    bar.style.height     = barH + "px";
+                    bar.style.background = bc;
+                    if (aW > 50) bar.textContent = node.label;
+                    barsDiv.appendChild(bar);
+
+                    // completion overlay
+                    if (node.completion && node.completion > 0) {
+                        const fill = document.createElement("div");
+                        fill.className = "g-bar-fill";
+                        fill.style.width  = Math.round(aW * node.completion / 100) + "px";
+                        fill.style.height = barH + "px";
+                        bar.appendChild(fill);
+                    }
                 }
             }
         });
@@ -647,24 +723,31 @@ export class Visual implements IVisual {
             bg: sb.level1Bg.value?.value   ?? "#f8fafc",
             text: sb.level1Text.value?.value ?? "#1e3a8a",
             border: sb.level1Border.value?.value ?? "#3b82f6",
-            pl: 10
+            pl: 6
         };
         if (lvl === 1) return {
             bg: sb.level2Bg.value?.value   ?? "#ffffff",
             text: sb.level2Text.value?.value ?? "#334155",
             border: sb.level2Border.value?.value ?? "#3b82f6",
-            pl: 28
+            pl: 5
         };
         return {
             bg: sb.level3Bg.value?.value   ?? "#ffffff",
             text: sb.level3Text.value?.value ?? "#475569",
             border: sb.level3Border.value?.value ?? "#10b981",
-            pl: 48 + (lvl - 2) * 14
+            pl: 4
         };
     }
 
     private levelBarColor(level: number, fallback: string): string {
         const palette = ["#1e40af", "#3b82f6", "#10b981", "#0ea5e9", "#8b5cf6", "#f59e0b"];
         return palette[Math.min(level, palette.length - 1)] ?? fallback;
+    }
+
+    private getLevelStripColor(level: number, s: VisualFormattingSettingsModel): string {
+        const sb = s.sidebar;
+        if (level === 0) return sb.level1Border.value?.value ?? "#3b82f6";
+        if (level === 1) return sb.level2Border.value?.value ?? "#22c55e";
+        return sb.level3Border.value?.value ?? "#10b981";
     }
 }
